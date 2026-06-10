@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>从峡谷到实验室 - 分类法教学游戏</title>
+    <style>
+        :root {
+            /* 峡谷主题色 */
+            --theme-hero-bg: #1a1e29;
+            --theme-hero-primary: #e6c287;
+            --theme-hero-secondary: #00a4ff;
+            --theme-hero-accent: #e24d42;
+            --theme-hero-card: #2b3243;
+            --theme-hero-text: #ffffff;
+            --theme-hero-zone: rgba(0, 164, 255, 0.1);
+            --theme-hero-zone-border: #00a4ff;
+
+            /* 实验室主题色 */
+            --theme-chem-bg: #f4f7f6;
+            --theme-chem-primary: #0056b3;
+            --theme-chem-secondary: #00a8cc;
+            --theme-chem-accent: #ffb822;
+            --theme-chem-card: #ffffff;
+            --theme-chem-text: #333333;
+            --theme-chem-zone: rgba(0, 86, 179, 0.05);
+            --theme-chem-zone-border: #0056b3;
+
+            /* 当前主题变量，默认峡谷 */
+            --bg-color: var(--theme-hero-bg);
+            --primary-color: var(--theme-hero-primary);
+            --secondary-color: var(--theme-hero-secondary);
+            --accent-color: var(--theme-hero-accent);
+            --card-bg: var(--theme-hero-card);
+            --text-color: var(--theme-hero-text);
+            --zone-bg: var(--theme-hero-zone);
+            --zone-border: var(--theme-hero-zone-border);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-user-drag: none; /* 防止原生拖拽干扰 */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 1s ease, color 1s ease;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 游戏容器 */
+        #game-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 顶部栏 */
+        #top-bar {
+            height: 60px;
+            background: rgba(0, 0, 0, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 2px solid var(--primary-color);
+            z-index: 10;
+        }
+        .theme-chem #top-bar {
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .stat-item {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .task-hint {
+            font-size: 1.1rem;
+            color: var(--primary-color);
+            flex: 1;
+            text-align: center;
+            font-weight: bold;
+            animation: pulseText 2s infinite;
+        }
+
+        /* 主体内容区 */
+        #main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: row;
+            padding: 10px;
+            gap: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 移动端竖向布局 */
+        @media (max-width: 768px) {
+            #main-content {
+                flex-direction: column;
+            }
+            #top-bar {
+                font-size: 0.9rem;
+                padding: 0 10px;
+            }
+            .stat-item {
+                font-size: 1rem;
+            }
+            .task-hint {
+                font-size: 1rem;
+            }
+            .btn-auto-sort {
+                padding: 4px 8px;
+                font-size: 0.8rem;
+            }
+        }
+
+        /* 左侧卡片池 */
+        #card-pool-area {
+            flex: 1;
+            border: 2px dashed var(--secondary-color);
+            border-radius: 10px;
+            position: relative;
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            gap: 10px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.1);
+        }
+        .theme-chem #card-pool-area {
+            background: rgba(0,0,0,0.02);
+        }
+
+        /* 右侧分类区 */
+        #drop-zones-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+
+        .drop-zone {
+            flex: 1;
+            min-height: 120px;
+            border: 2px solid var(--zone-border);
+            border-radius: 10px;
+            background-color: var(--zone-bg);
+            position: relative;
+            display: flex;
+            flex-wrap: wrap;
+            padding: 40px 10px 10px 10px;
+            gap: 10px;
+            align-content: flex-start;
+            transition: all 0.3s;
+        }
+
+        .drop-zone-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: var(--zone-border);
+            color: var(--bg-color);
+            padding: 5px 15px;
+            border-bottom-right-radius: 10px;
+            border-top-left-radius: 8px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            z-index: 5;
+            transition: transform 0.1s;
+        }
+        .theme-chem .drop-zone-header {
+            color: #fff;
+        }
+        .drop-zone-header:hover {
+            transform: scale(1.05);
+        }
+        .drop-zone-header:active {
+            transform: scale(0.95);
+        }
+
+        .drop-zone.highlight {
+            background-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 0 15px var(--primary-color);
+        }
+
+        /* 卡片样式 */
+        .card {
+            width: 100px;
+            height: 120px;
+            background-color: var(--card-bg);
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 5px;
+            cursor: grab;
+            touch-action: none;
+            position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            z-index: 1;
+        }
+        
+        .theme-chem .card {
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card:active, .card.dragging {
+            cursor: grabbing;
+            z-index: 100;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .card.dragging {
+            position: absolute;
+            pointer-events: none; /* 穿透拖拽元素以检测下方元素 */
+            transform: scale(1.05);
+            transition: none;
+        }
+
+        .card-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+            text-align: center;
+            color: var(--primary-color);
+        }
+
+        .card-img {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            margin-bottom: 5px;
+            object-fit: cover;
+            border: 2px solid var(--primary-color);
+            pointer-events: none;
+        }
+
+        .card-desc {
+            font-size: 0.75rem;
+            text-align: center;
+            line-height: 1.2;
+            word-break: break-all;
+            pointer-events: none;
+        }
+
+        /* 动画类 */
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .glow {
+            animation: glow 1s ease-out;
+        }
+        @keyframes glow {
+            0% { box-shadow: 0 0 5px var(--secondary-color); }
+            50% { box-shadow: 0 0 20px var(--secondary-color); }
+            100% { box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        }
+
+        @keyframes pulseText {
+            0% { opacity: 0.8; }
+            50% { opacity: 1; text-shadow: 0 0 10px var(--primary-color); }
+            100% { opacity: 0.8; }
+        }
+
+        /* 弹窗 */
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 1;
+            transition: opacity 0.3s;
+        }
+        
+        #modal-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid var(--primary-color);
+            text-align: center;
+            max-width: 80%;
+            color: var(--text-color);
+        }
+
+        .modal-title {
+            font-size: 1.8rem;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+        }
+
+        .modal-text {
+            font-size: 1.2rem;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        .btn {
+            background: var(--primary-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.2rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, background 0.2s;
+        }
+        .btn:hover {
+            transform: scale(1.05);
+            background: var(--secondary-color);
+        }
+
+        .btn-auto-sort {
+            background: var(--secondary-color);
+            color: #fff;
+            border: none;
+            padding: 6px 12px;
+            font-size: 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s;
+            display: none;
+        }
+        .btn-auto-sort:hover {
+            transform: scale(1.05);
+        }
+
+        /* 隐藏元素 */
+        .hidden-el {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="theme-hero">
+    <header id="top-bar">
+        <div class="stat-item progress-bar">
+            进度: <span id="progress-text">0/0</span>
+            <button id="btn-auto-sort" class="btn-auto-sort">一键分类全部</button>
+        </div>
+        <div class="task-hint" id="task-hint">准备开始...</div>
+        <div class="stat-item timer">用时: <span id="time-text">0.0s</span></div>
+    </header>
+    
+    <main id="main-content">
+        <section id="card-pool-area"></section>
+        <section id="drop-zones-area"></section>
+    </main>
+
+    <div id="modal-overlay">
+        <div class="modal-content">
+            <h2 class="modal-title" id="modal-title">从峡谷到实验室</h2>
+            <div class="modal-text" id="modal-text">欢迎体验！<br>先来热个身，面对杂乱无章的英雄库，你能多快找到目标？</div>
+            <button class="btn" id="modal-btn">开始挑战</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 拖拽管理
+ */
+class DragManager {
+    constructor(gameManager) {
+        this.gameManager = gameManager;
+        this.activeCard = null;
+        this.offsetX = 0;
+        this.offsetY = 0;
+        this.enabled = false;
+        
+        this.onPointerMove = this.onPointerMove.bind(this);
+        this.onPointerUp = this.onPointerUp.bind(this);
+    }
+
+    enable() { this.enabled = true; }
+    disable() { this.enabled = false; }
+
+    makeDraggable(element, cardData) {
+        element.cardData = cardData;
+        element.addEventListener('pointerdown', (e) => {
+            if (!this.enabled) return;
+            e.preventDefault();
+            this.activeCard = element;
+            
+            const rect = element.getBoundingClientRect();
+            this.offsetX = e.clientX - rect.left;
+            this.offsetY = e.clientY - rect.top;
+            
+            // 将元素移到 main-content 以便自由拖动不被 overflow 限制
+            const mainContent = document.getElementById('main-content');
+            const mainRect = mainContent.getBoundingClientRect();
+            
+            element.classList.add('dragging');
+            element.style.position = 'absolute';
+            element.style.left = (e.clientX - mainRect.left - this.offsetX) + 'px';
+            element.style.top = (e.clientY - mainRect.top - this.offsetY) + 'px';
+            mainContent.appendChild(element);
+
+            document.addEventListener('pointermove', this.onPointerMove);
+            document.addEventListener('pointerup', this.onPointerUp);
+        });
+    }
+
+    onPointerMove(e) {
+        if (!this.activeCard) return;
+        const mainContent = document.getElementById('main-content');
+        const mainRect = mainContent.getBoundingClientRect();
+        
+        this.activeCard.style.left = (e.clientX - mainRect.left - this.offsetX) + 'px';
+        this.activeCard.style.top = (e.clientY - mainRect.top - this.offsetY) + 'px';
+        
+        // 临时隐藏卡片以获取下方真正指向的元素（解决 pointer-events 在某些设备下穿透不彻底的问题）
+        this.activeCard.style.display = 'none';
+        let elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+        this.activeCard.style.display = 'flex';
+        
+        // 高亮下方区域
+        document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('highlight'));
+        
+        if (elemBelow) {
+            let dropZone = elemBelow.closest('.drop-zone');
+            if (dropZone) dropZone.classList.add('highlight');
+        }
+    }
+
+    onPointerUp(e) {
+        if (!this.activeCard) return;
+        document.removeEventListener('pointermove', this.onPointerMove);
+        document.removeEventListener('pointerup', this.onPointerUp);
+        
+        this.activeCard.classList.remove('dragging');
+        
+        // 临时隐藏以精确判断放置区域
+        this.activeCard.style.display = 'none';
+        let elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+        this.activeCard.style.display = 'flex';
+        
+        let dropZone = elemBelow ? elemBelow.closest('.drop-zone') : null;
+        document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('highlight'));
+        
+        this.gameManager.onCardDropped(this.activeCard, this.activeCard.cardData, dropZone);
+        this.activeCard = null;
+    }
+}
+
+/**
+ * 计时器管理
+ */
+class TimerManager {
+    constructor(element) {
+        this.element = element;
+        this.startTime = 0;
+        this.interval = null;
+        this.running = false;
+    }
+
+    start() {
+        this.startTime = Date.now();
+        this.running = true;
+        this.interval = setInterval(() => {
+            let elapsed = ((Date.now() - this.startTime) / 1000).toFixed(1);
+            this.element.innerText = elapsed + 's';
+        }, 100);
+    }
+
+    stop() {
+        if (!this.running) return 0;
+        clearInterval(this.interval);
+        this.running = false;
+        let elapsed = ((Date.now() - this.startTime) / 1000).toFixed(1);
+        this.element.innerText = elapsed + 's';
+        return elapsed;
+    }
+}
+
+/**
+ * 数据配置
+ */
+const cardsData = [
+    // 英雄数据 - 14个
+    { id: 'h1', type: 'hero', name: '安琪拉', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142.jpg', desc: '高额魔法伤害', category: '法师' },
+    { id: 'h2', type: 'hero', name: '妲己', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/109/109.jpg', desc: '单体魔法爆发', category: '法师' },
+    { id: 'h3', type: 'hero', name: '亚瑟', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/166/166.jpg', desc: '身板厚能抗伤', category: '坦克' },
+    { id: 'h4', type: 'hero', name: '程咬金', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/120/120.jpg', desc: '高回血前排', category: '坦克' },
+    { id: 'h5', type: 'hero', name: '后羿', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/169/169.jpg', desc: '持续物理输出', category: '射手' },
+    { id: 'h6', type: 'hero', name: '鲁班七号', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/112/112.jpg', desc: '远程扫射爆发', category: '射手' },
+    { id: 'h7', type: 'hero', name: '貂蝉', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/141/141.jpg', desc: '法术真实伤害', category: '法师' },
+    { id: 'h8', type: 'hero', name: '牛魔', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/168/168.jpg', desc: '群体控制辅助', category: '坦克' },
+    { id: 'h9', type: 'hero', name: '诸葛亮', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/190/190.jpg', desc: '灵活法术收割', category: '法师' },
+    { id: 'h10', type: 'hero', name: '王昭君', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/152/152.jpg', desc: '大范围冰冻控制', category: '法师' },
+    { id: 'h11', type: 'hero', name: '小乔', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/106/106.jpg', desc: '远程扇子消耗', category: '法师' },
+    { id: 'h12', type: 'hero', name: '廉颇', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/105/105.jpg', desc: '霸体免控肉盾', category: '坦克' },
+    { id: 'h13', type: 'hero', name: '张飞', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/171/171.jpg', desc: '变身巨额护盾', category: '坦克' },
+    { id: 'h15', type: 'hero', name: '孙尚香', img: 'https://game.gtimg.cn/images/yxzj/img201606/heroimg/111/111.jpg', desc: '翻滚强化普攻', category: '射手' },
+
+    // 化学数据 - 16个
+    { id: 'c1', type: 'chem', name: 'HCl', desc: '电离时阳离子全部是H+', category: '酸' },
+    { id: 'c2', type: 'chem', name: 'H2SO4', desc: '强酸，有脱水性', category: '酸' },
+    { id: 'c3', type: 'chem', name: 'NaOH', desc: '电离时阴离子全部是OH-', category: '碱' },
+    { id: 'c4', type: 'chem', name: 'Ca(OH)2', desc: '澄清石灰水溶质', category: '碱' },
+    { id: 'c5', type: 'chem', name: 'NaCl', desc: '由金属离子和酸根组成', category: '盐' },
+    { id: 'c6', type: 'chem', name: 'KNO3', desc: '含钾和硝酸根', category: '盐' },
+    { id: 'c7', type: 'chem', name: 'H2O', desc: '由氢氧两种元素组成', category: '氧化物' },
+    { id: 'c8', type: 'chem', name: 'CuO', desc: '黑色金属氧化物', category: '氧化物' },
+    { id: 'c9', type: 'chem', name: 'HNO3', desc: '强酸，有强氧化性', category: '酸' },
+    { id: 'c10', type: 'chem', name: 'H2CO3', desc: '弱酸，易分解', category: '酸' },
+    { id: 'c11', type: 'chem', name: 'KOH', desc: '强碱，易溶于水', category: '碱' },
+    { id: 'c12', type: 'chem', name: 'Ba(OH)2', desc: '强碱，能与硫酸根沉淀', category: '碱' },
+    { id: 'c13', type: 'chem', name: 'Na2CO3', desc: '俗称纯碱，其实是盐', category: '盐' },
+    { id: 'c14', type: 'chem', name: 'CuSO4', desc: '水溶液为蓝色', category: '盐' },
+    { id: 'c15', type: 'chem', name: 'CO2', desc: '非金属氧化物，产生温室效应', category: '氧化物' },
+    { id: 'c16', type: 'chem', name: 'Fe2O3', desc: '红色固体，铁锈主要成分', category: '氧化物' }
+];
+
+const zonesData = {
+    hero: ['法师', '坦克', '射手'],
+    chem: ['酸', '碱', '盐', '氧化物']
+};
+
+/**
+ * 游戏状态管理
+ */
+const GameState = {
+    START: 0,
+    HERO_FIND_UNSORTED: 1,
+    HERO_SORT: 2,
+    HERO_FIND_SORTED: 3,
+    TRANSITION: 4,
+    CHEM_FIND_UNSORTED: 5,
+    CHEM_SORT: 6,
+    CHEM_FIND_SORTED: 7,
+    END: 8
+};
+
+class GameManager {
+    constructor() {
+        this.state = GameState.START;
+        this.currentCards = [];
+        this.targetCardId = '';
+        this.unsortedTime = 0;
+        this.sortedTime = 0;
+        this.sortedCount = 0;
+        
+        // DOM 元素
+        this.container = document.getElementById('game-container');
+        this.cardPool = document.getElementById('card-pool-area');
+        this.dropZones = document.getElementById('drop-zones-area');
+        this.progressText = document.getElementById('progress-text');
+        this.taskHint = document.getElementById('task-hint');
+        this.btnAutoSort = document.getElementById('btn-auto-sort');
+        
+        this.modal = document.getElementById('modal-overlay');
+        this.modalTitle = document.getElementById('modal-title');
+        this.modalText = document.getElementById('modal-text');
+        this.modalBtn = document.getElementById('modal-btn');
+        
+        this.modalBtn.addEventListener('click', () => this.nextState());
+        this.btnAutoSort.addEventListener('click', () => this.autoSortAll());
+        
+        this.timer = new TimerManager(document.getElementById('time-text'));
+        this.dragManager = new DragManager(this);
+    }
+
+    init() {
+        this.showModal("从峡谷到实验室", "欢迎体验！<br>先来热个身，面对杂乱无章的英雄库，你能多快找到目标？", "开始找茬");
+    }
+
+    nextState() {
+        this.hideModal();
+        switch(this.state) {
+            case GameState.START:
+                this.state = GameState.HERO_FIND_UNSORTED;
+                this.startFindChallenge('hero', false);
+                break;
+            case GameState.HERO_FIND_UNSORTED:
+                this.state = GameState.HERO_SORT;
+                this.startSortChallenge('hero');
+                break;
+            case GameState.HERO_SORT:
+                this.state = GameState.HERO_FIND_SORTED;
+                this.startFindChallenge('hero', true);
+                break;
+            case GameState.HERO_FIND_SORTED:
+                this.state = GameState.TRANSITION;
+                this.showTransition();
+                break;
+            case GameState.TRANSITION:
+                this.state = GameState.CHEM_FIND_UNSORTED;
+                this.switchTheme('chem');
+                this.startFindChallenge('chem', false);
+                break;
+            case GameState.CHEM_FIND_UNSORTED:
+                this.state = GameState.CHEM_SORT;
+                this.startSortChallenge('chem');
+                break;
+            case GameState.CHEM_SORT:
+                this.state = GameState.CHEM_FIND_SORTED;
+                this.startFindChallenge('chem', true);
+                break;
+            case GameState.CHEM_FIND_SORTED:
+                this.state = GameState.END;
+                this.showEndScreen();
+                break;
+            case GameState.END:
+                location.reload();
+                break;
+        }
+    }
+
+    switchTheme(theme) {
+        if (theme === 'chem') {
+            this.container.classList.remove('theme-hero');
+            this.container.classList.add('theme-chem');
+            this.setThemeVars('chem');
+        } else {
+            this.container.classList.remove('theme-chem');
+            this.container.classList.add('theme-hero');
+            this.setThemeVars('hero');
+        }
+    }
+
+    setThemeVars(theme) {
+        const root = document.documentElement;
+        if(theme === 'chem') {
+            root.style.setProperty('--bg-color', 'var(--theme-chem-bg)');
+            root.style.setProperty('--primary-color', 'var(--theme-chem-primary)');
+            root.style.setProperty('--secondary-color', 'var(--theme-chem-secondary)');
+            root.style.setProperty('--accent-color', 'var(--theme-chem-accent)');
+            root.style.setProperty('--card-bg', 'var(--theme-chem-card)');
+            root.style.setProperty('--text-color', 'var(--theme-chem-text)');
+            root.style.setProperty('--zone-bg', 'var(--theme-chem-zone)');
+            root.style.setProperty('--zone-border', 'var(--theme-chem-zone-border)');
+        } else {
+            root.style.setProperty('--bg-color', 'var(--theme-hero-bg)');
+            root.style.setProperty('--primary-color', 'var(--theme-hero-primary)');
+            root.style.setProperty('--secondary-color', 'var(--theme-hero-secondary)');
+            root.style.setProperty('--accent-color', 'var(--theme-hero-accent)');
+            root.style.setProperty('--card-bg', 'var(--theme-hero-card)');
+            root.style.setProperty('--text-color', 'var(--theme-hero-text)');
+            root.style.setProperty('--zone-bg', 'var(--theme-hero-zone)');
+            root.style.setProperty('--zone-border', 'var(--theme-hero-zone-border)');
+        }
+    }
+
+    startFindChallenge(type, isSorted) {
+        this.dropZones.innerHTML = '';
+        this.cardPool.innerHTML = '';
+        this.dragManager.disable(); // 找茬阶段禁止拖拽
+        this.btnAutoSort.style.display = 'none';
+        
+        let typeCards = cardsData.filter(c => c.type === type);
+        let targetCard = typeCards[Math.floor(Math.random() * typeCards.length)];
+        this.targetCardId = targetCard.id;
+        
+        this.taskHint.innerText = `点击找出: 【${targetCard.name}】`;
+        this.progressText.innerText = '-/-';
+        
+        if (isSorted) {
+            // 分类好的显示
+            this.dropZones.style.display = 'flex';
+            this.cardPool.style.display = 'none';
+            this.createZones(type, false);
+            typeCards.forEach(card => {
+                let el = this.createCardElement(card);
+                el.addEventListener('pointerdown', (e) => this.onFindClick(e, card.id, type, isSorted));
+                let zone = this.dropZones.querySelector(`[data-category="${card.category}"]`);
+                if(zone) zone.appendChild(el);
+            });
+        } else {
+            // 杂乱显示
+            this.dropZones.style.display = 'none';
+            this.cardPool.style.display = 'flex';
+            this.shuffle(typeCards).forEach(card => {
+                let el = this.createCardElement(card);
+                // 随机位置样式(更杂乱)
+                el.style.order = Math.floor(Math.random() * 100);
+                el.addEventListener('pointerdown', (e) => this.onFindClick(e, card.id, type, isSorted));
+                this.cardPool.appendChild(el);
+            });
+        }
+        
+        this.timer.start();
+    }
+
+    onFindClick(e, id, type, isSorted) {
+        if (id === this.targetCardId) {
+            let time = this.timer.stop();
+            if(!isSorted) {
+                this.unsortedTime = time;
+                let msg = `耗时: ${time}秒。<br>在杂乱无章中找东西是不是有点费力？让我们来给它们分分类！`;
+                this.showModal("干得漂亮", msg, "开始分类");
+            } else {
+                this.sortedTime = time;
+                let diff = (parseFloat(this.unsortedTime) - parseFloat(this.sortedTime)).toFixed(1);
+                let msg = `耗时: ${time}秒。<br>比未分类时快了 ${diff}秒！<br>这就是分类的魅力，它能大幅提高信息检索效率。`;
+                this.showModal("效率提升", msg, type === 'hero' ? "前往实验室" : "查看总结");
+            }
+        } else {
+            let el = e.currentTarget;
+            el.classList.add('shake');
+            setTimeout(() => el.classList.remove('shake'), 500);
+        }
+    }
+
+    startSortChallenge(type) {
+        this.dropZones.style.display = 'flex';
+        this.cardPool.style.display = 'flex';
+        this.cardPool.innerHTML = '';
+        this.dropZones.innerHTML = '';
+        this.btnAutoSort.style.display = 'inline-block';
+        this.dragManager.enable();
+        this.sortedCount = 0;
+        
+        let typeCards = cardsData.filter(c => c.type === type);
+        this.currentCards = typeCards;
+        this.progressText.innerText = `0/${typeCards.length}`;
+        this.taskHint.innerText = "请手动拖拽、点击分类名或一键分类全部";
+        
+        this.createZones(type, true);
+        this.shuffle(typeCards).forEach(card => {
+            let el = this.createCardElement(card);
+            this.dragManager.makeDraggable(el, card);
+            this.cardPool.appendChild(el);
+        });
+        this.timer.start();
+    }
+
+    createZones(type, sortable = false) {
+        let zones = zonesData[type];
+        zones.forEach(z => {
+            let zoneEl = document.createElement('div');
+            zoneEl.className = 'drop-zone';
+            zoneEl.setAttribute('data-category', z);
+            
+            if (sortable) {
+                let headerEl = document.createElement('div');
+                headerEl.className = 'drop-zone-header';
+                headerEl.innerText = z;
+                headerEl.title = `点击一键分类【${z}】`;
+                headerEl.addEventListener('click', () => this.autoSortCategory(z));
+                zoneEl.appendChild(headerEl);
+            }
+            
+            this.dropZones.appendChild(zoneEl);
+        });
+    }
+
+    createCardElement(card) {
+        let el = document.createElement('div');
+        el.className = 'card';
+        el.id = card.id;
+        
+        let headerHtml = card.img 
+            ? `<img class="card-img" src="${card.img}" alt="${card.name}" draggable="false" />`
+            : `<div class="card-name">${card.name}</div>`;
+            
+        el.innerHTML = `
+            ${headerHtml}
+            <div class="card-desc">${card.desc}</div>
+        `;
+        return el;
+    }
+
+    onCardDropped(cardEl, cardData, dropZone) {
+        if (dropZone && dropZone.getAttribute('data-category') === cardData.category) {
+            this.moveCardToZone(cardEl, dropZone);
+        } else {
+            // 错误回弹
+            cardEl.classList.add('shake');
+            cardEl.style.position = 'relative';
+            cardEl.style.left = '0';
+            cardEl.style.top = '0';
+            this.cardPool.appendChild(cardEl);
+            setTimeout(() => cardEl.classList.remove('shake'), 500);
+        }
+    }
+    
+    moveCardToZone(cardEl, dropZone) {
+        cardEl.style.position = 'relative';
+        cardEl.style.left = '0';
+        cardEl.style.top = '0';
+        dropZone.appendChild(cardEl);
+        cardEl.classList.add('glow');
+        setTimeout(() => cardEl.classList.remove('glow'), 1000);
+        
+        this.sortedCount++;
+        this.progressText.innerText = `${this.sortedCount}/${this.currentCards.length}`;
+        
+        if (this.sortedCount === this.currentCards.length) {
+            this.timer.stop();
+            this.btnAutoSort.style.display = 'none';
+            setTimeout(() => {
+                this.showModal("分类完成", "太棒了！现在所有的卡片都有序排列了。<br>再来试着找找看？", "再次找茬");
+            }, 500);
+        }
+    }
+
+    autoSortCategory(category) {
+        if (this.sortedCount === this.currentCards.length) return;
+        
+        const dropZone = this.dropZones.querySelector(`[data-category="${category}"]`);
+        if (!dropZone) return;
+        
+        const remainingCards = Array.from(this.cardPool.children);
+        let moved = false;
+        
+        remainingCards.forEach(cardEl => {
+            const cardData = cardEl.cardData;
+            if (cardData && cardData.category === category) {
+                this.moveCardToZone(cardEl, dropZone);
+                moved = true;
+            }
+        });
+        
+        if (moved) {
+            dropZone.classList.add('glow');
+            setTimeout(() => dropZone.classList.remove('glow'), 500);
+        }
+    }
+
+    autoSortAll() {
+        if (this.sortedCount === this.currentCards.length) return;
+        
+        const remainingCards = Array.from(this.cardPool.children);
+        remainingCards.forEach(cardEl => {
+            const cardData = cardEl.cardData;
+            const dropZone = this.dropZones.querySelector(`[data-category="${cardData.category}"]`);
+            if (dropZone) {
+                cardEl.style.position = 'relative';
+                cardEl.style.left = '0';
+                cardEl.style.top = '0';
+                dropZone.appendChild(cardEl);
+            }
+        });
+        
+        this.sortedCount = this.currentCards.length;
+        this.progressText.innerText = `${this.sortedCount}/${this.currentCards.length}`;
+        this.timer.stop();
+        this.btnAutoSort.style.display = 'none';
+        setTimeout(() => {
+            this.showModal("一键分类完成", "太棒了！现在所有的卡片都有序排列了。<br>再来试着找找看？", "再次找茬");
+        }, 500);
+    }
+
+    showTransition() {
+        let msg = "峡谷中的英雄我们已经分类完毕。<br>其实，学习化学也是一样的道理。<br>化学物质浩如烟海，通过“分类法”，我们可以化繁为简。";
+        this.showModal("进入实验室", msg, "去看看");
+    }
+
+    showEndScreen() {
+        let msg = "恭喜通关！<br>通过这次体验，你已经掌握了分类法的核心思想：<br>根据事物的共同特征进行归类，让复杂世界变得有序。<br>在未来的化学学习中，记得灵活运用树状分类和交叉分类哦！";
+        this.showModal("教学完成", msg, "重新体验");
+    }
+
+    showModal(title, text, btnText) {
+        this.modalTitle.innerText = title;
+        this.modalText.innerHTML = text;
+        this.modalBtn.innerText = btnText;
+        this.modal.classList.remove('hidden');
+    }
+
+    hideModal() {
+        this.modal.classList.add('hidden');
+    }
+
+    shuffle(array) {
+        let currentIndex = array.length, randomIndex;
+        while (currentIndex != 0) {
+            randomIndex = Math.floor(Math.random() * currentIndex);
+            currentIndex--;
+            [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+        return array;
+    }
+}
+
+// 启动游戏
+window.onload = () => {
+    const game = new GameManager();
+    game.init();
+};
+</script>
+</body>
+</html>
